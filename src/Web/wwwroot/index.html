@@ -43,6 +43,7 @@
     <script src="js/descargar-fichero.js"></script>
     <script src="js/grabar-audio.js"></script>
     <script src="js/avisos-push.js"></script>
+    <script src="js/analitica.js"></script>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="icon" type="image/png" sizes="48x48" href="favicon.png" />
     <link href="manifest.webmanifest" rel="manifest" />
@@ -116,6 +117,16 @@
                     </section>
                 </main>
             </div>
+        </div>
+    </div>
+
+    <!-- Aviso de cookies de analítica: fuera de #app para que Blazor no lo sustituya. Lo muestra js/analitica.js
+         solo si hay ID de medición y la persona aún no ha elegido; sin aceptar, Google Analytics no se carga. -->
+    <div id="aviso-cookies" class="aviso-cookies" role="region" aria-label="Aviso de cookies" hidden>
+        <p>Usamos cookies de Google Analytics para saber cuántas visitas recibe la web. Solo se activan si las aceptas.</p>
+        <div class="aviso-cookies-botones">
+            <button type="button" class="btn btn-ghost btn-sm" data-cookies="no">Rechazar</button>
+            <button type="button" class="btn btn-sm" data-cookies="si">Aceptar</button>
         </div>
     </div>
 

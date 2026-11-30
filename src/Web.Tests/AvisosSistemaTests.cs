@@ -269,6 +269,30 @@ public class AvisosSistemaTests : BunitContext
         Assert.Equal("2026-10-08", cut.Find("time").GetAttribute("datetime"));
     }
 
+    /// <summary>El enlace «Cookies» del pie reabre el aviso de consentimiento de Google Analytics.</summary>
+    [Fact]
+    public void El_enlace_Cookies_del_pie_reabre_el_aviso()
+    {
+        JSInterop.SetupVoid("miparteAnalitica.mostrarAviso").SetVoidResult();
+        var cut = Render<PiePagina>();
+
+        cut.Find("button.pie-enlace").Click();
+
+        Assert.Single(JSInterop.Invocations["miparteAnalitica.mostrarAviso"]);
+    }
+
+    /// <summary>Si analitica.js no está cargado, el enlace no rompe la página.</summary>
+    [Fact]
+    public void El_enlace_Cookies_no_falla_sin_el_script_de_analitica()
+    {
+        JSInterop.SetupVoid("miparteAnalitica.mostrarAviso").SetException(new JSException("miparteAnalitica no está definido"));
+        var cut = Render<PiePagina>();
+
+        cut.Find("button.pie-enlace").Click();
+
+        Assert.Equal("Cookies", cut.Find("button.pie-enlace").TextContent);
+    }
+
     /// <summary>La fecha de compilación se lee del metadato del ensamblado.</summary>
     [Fact]
     public void La_fecha_de_compilacion_esta_en_el_ensamblado_del_front()

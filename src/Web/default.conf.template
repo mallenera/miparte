@@ -10,9 +10,10 @@ server {
 
     # Las cabeceras van en el server y no en los location: un add_header dentro de un location anula los heredados.
     # Scripts solo propios ('wasm-unsafe-eval' es lo único que exige Blazor WASM): un XSS no puede inyectar
-    # código en línea ni cargarlo de otro origen. Sin estilos en línea: ni atributos style="" (style-src-attr 'none') ni etiquetas <style>; los colores y
+    # código en línea ni cargarlo de otro origen. Única excepción: Google Analytics (googletagmanager en script-src y sus
+    # dominios de medición en connect-src e img-src), que js/analitica.js solo carga con consentimiento. Sin estilos en línea: ni atributos style="" (style-src-attr 'none') ni etiquetas <style>; los colores y
     # espaciados salen de clases de app.css. No añadas style="" a los componentes (ver CLAUDE.md).
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'none'; font-src 'self'; img-src 'self' data:; connect-src 'self' ${SUPABASE_URL} ${CORE_URL} ${ASSISTANT_URL} https://api.pwnedpasswords.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.googletagmanager.com; style-src 'self'; style-src-attr 'none'; font-src 'self'; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' ${SUPABASE_URL} ${CORE_URL} ${ASSISTANT_URL} https://api.pwnedpasswords.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "no-referrer" always;

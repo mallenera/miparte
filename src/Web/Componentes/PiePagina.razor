@@ -1,9 +1,12 @@
 @* Pie de página con el copyright y la fecha de la última actualización (la de compilación del front). *@
 @using System.Globalization
+@inject IJSRuntime JS
 
 <footer class="pie">
     <span>© @(Fecha?.Year ?? DateTime.Now.Year) Mi parte, tu parte</span>
     <a href="contacto">Contacto</a>
+    @* Reabre el aviso de index.html (js/analitica.js) para cambiar el consentimiento de Google Analytics. *@
+    <button type="button" class="pie-enlace" @onclick="AbrirAvisoCookiesAsync">Cookies</button>
     @if (Fecha is { } fecha)
     {
         <span>Actualizada el <time datetime="@fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@fecha.ToString("d 'de' MMMM 'de' yyyy", Es)</time></span>
@@ -16,4 +19,11 @@
     /// <summary>Fecha a mostrar; por defecto la de compilación del front.</summary>
     [Parameter]
     public DateOnly? Fecha { get; set; } = InfoVersion.FechaCompilacion;
+
+    // Si analitica.js no se ha cargado (p. ej. lo bloquea una extensión), el enlace no hace nada en vez de romper la página.
+    private async Task AbrirAvisoCookiesAsync()
+    {
+        try { await JS.InvokeVoidAsync("miparteAnalitica.mostrarAviso"); }
+        catch (JSException) { }
+    }
 }

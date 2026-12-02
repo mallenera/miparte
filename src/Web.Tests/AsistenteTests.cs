@@ -24,15 +24,20 @@ public class AsistenteTests : BunitContext
 
     private const string RutaChat = "POST /api/chat/stream";
 
-    private void Registrar(ApiFalsa api, string urlAsistente = "http://localhost:5002", ApiFalsa? core = null)
+    private void Registrar(ApiFalsa api, string urlAsistente = "http://localhost:5002", ApiFalsa? core = null, string? email = null)
     {
         var reloj = new FakeTimeProvider(new DateTimeOffset(2026, 10, 7, 10, 0, 0, TimeSpan.Zero));
+        var almacen = new AlmacenMemoria();
+        if (email is not null)
+            almacen.Datos["miparte.sesion"] = JsonSerializer.Serialize(new SesionSupabase("a", "r", reloj.GetUtcNow().AddHours(1), "u1", email));
         var auth = new SupabaseAuthClient(
             new HttpClient(ManejadorFalso.Json(HttpStatusCode.OK, "{}")) { BaseAddress = new Uri("https://x.supabase.co/auth/v1/") }, reloj);
         Services.AddSingleton(new AsistenteApiClient(new HttpClient(api) { BaseAddress = new Uri("http://localhost:5002/") }));
         Services.AddSingleton(new CoreApiClient(new HttpClient(core ?? new ApiFalsa()) { BaseAddress = new Uri("http://localhost:5001/") }));
         Services.AddSingleton(new EstadoHogar(new AlmacenMemoria()));
-        Services.AddSingleton(new ServicioSesion(auth, new AlmacenMemoria(), reloj));
+        var sesion = new ServicioSesion(auth, almacen, reloj);
+        sesion.InicializarAsync().GetAwaiter().GetResult();
+        Services.AddSingleton(sesion);
         Services.AddSingleton(new OpcionesWeb { AssistantUrl = urlAsistente });
     }
 
@@ -77,6 +82,24 @@ public class AsistenteTests : BunitContext
         var mensaje = Assert.Single(Enviado(api).Mensajes);
         Assert.Equal("user", mensaje.Rol);
         Assert.Equal("¿Cuánto gasté en junio?", mensaje.Texto);
+    }
+
+    [Fact]
+    public void Denunciar_una_respuesta_la_envia_al_contacto_con_la_pregunta_y_da_las_gracias()
+    {
+        var core = new ApiFalsa().Responde("POST /api/contacto", HttpStatusCode.NoContent);
+        Registrar(Chat(new ChatResponse("Respuesta inapropiada.", [])), core: core, email: "ana@ejemplo.es");
+        var c = Render<VistaAsistente>();
+        c.Find("#pregunta").Input("Pregunta original");
+        c.Find("form.chatform").Submit();
+
+        c.FindAll("button").Single(b => b.TextContent == "Denunciar respuesta").Click();
+
+        c.WaitForAssertion(() => Assert.Contains("revisaremos esta respuesta", c.Markup));
+        var cuerpo = JsonSerializer.Deserialize<ContactoRequest>(core.Cuerpos["POST /api/contacto"], Web)!;
+        Assert.Equal("denuncia-ia", cuerpo.Motivo);
+        Assert.Contains("Pregunta original", cuerpo.Mensaje);
+        Assert.Contains("Respuesta inapropiada.", cuerpo.Mensaje);
     }
 
     [Fact]

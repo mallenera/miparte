@@ -5,6 +5,7 @@
 <footer class="pie">
     <span>© @(Fecha?.Year ?? DateTime.Now.Year) Mi parte, tu parte</span>
     <a href="contacto">Contacto</a>
+    <a href="privacidad">Privacidad</a>
     @* Reabre el aviso de index.html (js/analitica.js) para cambiar el consentimiento de Google Analytics. *@
     <button type="button" class="pie-enlace" @onclick="AbrirAvisoCookiesAsync">Cookies</button>
     @if (Fecha is { } fecha)

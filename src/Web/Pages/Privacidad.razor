@@ -1,0 +1,15 @@
+@page "/privacidad"
+@inject NavigationManager Navegacion
+
+<PageTitle>Política de privacidad · Mi parte, tu parte</PageTitle>
+
+@* La política vive en wwwroot/privacidad.html, estática para que Google Play y los buscadores la lean sin ejecutar la app. Esta ruta
+   recoge los enlaces internos (Blazor intercepta los clics a «privacidad») y la recarga fuera de la SPA. Se navega a «.html» y no a
+   «/privacidad»: sin service worker el servidor de desarrollo devolvería otra vez la SPA y se entraría en un bucle. *@
+<p class="muted">Abriendo la política de privacidad…</p>
+
+@code {
+    /// <inheritdoc />
+    protected override void OnInitialized()
+        => Navegacion.NavigateTo("privacidad.html" + new Uri(Navegacion.Uri).Fragment, forceLoad: true, replace: true);
+}

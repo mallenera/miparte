@@ -509,6 +509,14 @@ input.invalid, input[aria-invalid="true"] { border-color: var(--err); outline: 0
 /* Botón con aspecto de enlace (abre el aviso de cookies): es una acción, no una navegación */
 .pie-enlace { background: none; border: 0; padding: 0; font: inherit; color: var(--wine-text); text-decoration: underline; cursor: pointer; transition: color var(--ease); }
 .pie-enlace:hover { color: var(--ink); }
+
+/* Política de privacidad (privacidad.html): página estática de lectura, fuera de Blazor. */
+.legal { max-width: 760px; padding-inline: 20px; }
+.legal main { display: grid; gap: 12px; padding-block: 24px 0; line-height: 1.6; }
+.legal h1 { font: 600 2rem/1.15 var(--font-display); color: var(--wine-text); }
+.legal h2 { font-size: 1.1rem; font-weight: 700; margin-top: 16px; }
+.legal ul { padding-left: 1.2em; display: grid; gap: 8px; }
+.legal a { color: var(--wine-text); }
 .aviso-sistema { margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .aviso-sistema .btn:first-of-type { margin-left: auto; }
 
@@ -839,6 +847,10 @@ section.card + section.card { margin-top: 24px; }
 .mrow .permisos { flex: 1 1 100%; padding: 4px 0 8px 44px; }
 .permisos .plantillas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 4px; }
 .card.peligro { border-left: 3px solid var(--err); }
+.lista-cuenta { list-style: none; padding: 0; display: grid; gap: 10px; }
+.lista-cuenta li { display: grid; gap: 2px; }
+.lista-cuenta .estado { color: var(--ink-2); font-size: .9rem; }
+.lista-cuenta .estado.err { color: var(--err); font-weight: 600; }
 .btn.btn-danger { background: var(--err-soft); color: var(--err); border: 1px solid var(--err); } /* taste-skill-ignore: estado de error, el borde refuerza el contorno */
 
 /* Dashboard: indicadores, gráfico de líneas y rosco en SVG con clases (sin estilos en línea por la CSP). */

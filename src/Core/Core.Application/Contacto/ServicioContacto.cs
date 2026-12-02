@@ -28,12 +28,18 @@ public sealed class ServicioContacto(IEnviadorCorreo enviador)
     /// <summary>Longitud máxima de una dirección de correo (RFC 5321).</summary>
     public const int MaxLongitudEmail = 254;
 
+    /// <summary>Motivo de las denuncias de respuestas del asistente.</summary>
+    public const string MotivoDenunciaIa = "denuncia-ia";
+
     /// <summary>Motivos admitidos con el asunto del correo de cada uno. El asunto sale de aquí y nunca del texto recibido.</summary>
     public static readonly IReadOnlyDictionary<string, string> Asuntos = new Dictionary<string, string>
     {
         ["duda"] = "Mi parte, tu parte: duda",
         ["mejora"] = "Mi parte, tu parte: propuesta de mejora",
         ["otro"] = "Mi parte, tu parte: contacto",
+        // Denuncia de una respuesta del asistente (botón del chat, que Google Play exige para el contenido generado por IA); no sale en
+        // el desplegable de la página de contacto.
+        [MotivoDenunciaIa] = "Mi parte, tu parte: respuesta del asistente denunciada",
     };
 
     /// <summary>

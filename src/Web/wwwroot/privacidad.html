@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Política de privacidad · Mi parte, tu parte</title>
+    <meta name="description" content="Qué datos trata Mi parte, tu parte, para qué, con qué proveedores y cómo borrar tu cuenta." />
+    <link rel="canonical" href="https://miparte.pages.dev/privacidad" />
+    <meta name="theme-color" content="#7A1F33" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <!-- Página estática a propósito: Google Play y los buscadores la leen sin ejecutar la app. Sin scripts ni estilos en línea
+         (CSP). Desde la app se llega por la ruta /privacidad de Blazor, que recarga esta página. El texto debe seguir lo que la
+         app hace de verdad: si cambias qué datos se guardan o a qué proveedor se envían, actualízalo aquí y en la ficha de
+         «Seguridad de los datos» de Google Play. -->
+    <script src="js/tema.js"></script>
+</head>
+
+<body>
+    <div class="wrap legal">
+        <header class="top">
+            <a class="brand" href="./" aria-label="Mi parte, tu parte. Ir al inicio">
+                <svg class="logo" width="40" height="40" viewBox="0 0 100 100" aria-hidden="true">
+                    <g transform="rotate(45 50 50)">
+                        <path class="h1" d="M42 11 A33 33 0 0 0 42 77 Z"></path>
+                        <path class="h2" d="M48 14 A40 40 0 0 1 48 94 Z"></path>
+                    </g>
+                </svg>
+                <div>
+                    <p class="nombre" aria-hidden="true"><span class="w1">mi parte</span><span class="dot">·</span><span class="w2">tu parte</span></p>
+                    <p>Los gastos del hogar, cada uno con su parte</p>
+                </div>
+            </a>
+        </header>
+
+        <main>
+            <h1>Política de privacidad</h1>
+            <p class="muted">Última actualización: 2 de diciembre de 2026.</p>
+
+            <p>Mi parte, tu parte es una aplicación para repartir los gastos de un hogar (web en <a href="https://miparte.pages.dev/">miparte.pages.dev</a> y app de Android). Esta página explica qué datos tratamos, para qué, con quién los compartimos y cómo puedes borrarlos. No vendemos datos ni mostramos publicidad.</p>
+
+            <h2>Quién es el responsable</h2>
+            <p>Mi parte, tu parte es un proyecto académico (trabajo de fin de máster). Para cualquier cuestión sobre tus datos escríbenos a <a href="mailto:mipartetuparte@gmail.com">mipartetuparte@gmail.com</a> o desde la <a href="contacto">página de contacto</a>.</p>
+
+            <h2>Qué datos tratamos y para qué</h2>
+            <ul>
+                <li><strong>Cuenta</strong>: tu correo electrónico y tu contraseña (guardada cifrada por el servicio de autenticación) o, si entras con Google, el correo y el nombre que Google nos facilita. Sirven para identificarte y mantener tu sesión.</li>
+                <li><strong>Datos del hogar que introduces</strong>: nombres de los miembros, gastos (importe, concepto, fecha, categoría, quién paga y cómo se reparte), gastos recurrentes, pagos de la liquidación, movimientos de la cuenta común y del ahorro, lista de la compra e historial de cambios del hogar. Sirven para prestar el servicio y solo los ven los miembros de tu hogar; los gastos marcados como personales solo los ves tú.</li>
+                <li><strong>Asistente</strong>: las preguntas que escribes y los datos de tu hogar que el asistente consulta para contestarte se envían al proveedor del modelo de IA para generar la respuesta. La conversación no se guarda en nuestros servidores.</li>
+                <li><strong>Notas de voz y fotos de tickets</strong>: si las usas, la grabación o la imagen se envía al proveedor de IA para convertirla en texto o en un borrador de gasto y se descarta al terminar la petición; no se guarda.</li>
+                <li><strong>Avisos</strong>: si activas las notificaciones, guardamos la dirección de suscripción que genera tu navegador o tu móvil para poder enviarte avisos del hogar.</li>
+                <li><strong>Contacto</strong>: si nos escribes, recibimos tu correo, tu nombre si lo indicas y el mensaje, para poder contestarte.</li>
+                <li><strong>Analítica</strong>: solo si lo aceptas en el aviso de cookies, Google Analytics mide las visitas de forma agregada (páginas vistas, tipo de dispositivo, país aproximado). Puedes cambiar tu elección en cualquier momento desde el enlace «Cookies» del pie de la app.</li>
+                <li><strong>Registros técnicos</strong>: los servidores anotan temporalmente datos de las peticiones (dirección IP, hora, ruta y resultado) para la seguridad, la limitación de abusos y la resolución de errores.</li>
+            </ul>
+            <p>Tratamos estos datos porque son necesarios para prestarte el servicio que pides al registrarte y, en el caso de la analítica, porque lo consientes.</p>
+
+            <h2>Proveedores que intervienen</h2>
+            <ul>
+                <li><strong>Supabase</strong>: autenticación y base de datos donde se guardan la cuenta y los datos del hogar.</li>
+                <li><strong>Render</strong>: aloja los servidores de la aplicación y del asistente.</li>
+                <li><strong>Cloudflare</strong>: aloja la web y procesa las notas de voz, las fotos de tickets y, según la configuración, las preguntas al asistente (Workers AI).</li>
+                <li><strong>Anthropic</strong>: según la configuración, genera las respuestas del asistente.</li>
+                <li><strong>Google</strong>: inicio de sesión con Google, si lo eliges, y Google Analytics, si lo aceptas.</li>
+                <li><strong>Resend</strong>: entrega por correo los mensajes del formulario de contacto.</li>
+                <li><strong>Servicio de notificaciones de tu navegador o de tu móvil</strong>: entrega los avisos, si los activas.</li>
+            </ul>
+            <p>Algunos de estos proveedores pueden tratar los datos fuera del Espacio Económico Europeo; lo hacen con las garantías previstas en sus condiciones (cláusulas contractuales tipo o mecanismos equivalentes). Todas las comunicaciones van cifradas (HTTPS).</p>
+
+            <h2>Datos guardados en tu dispositivo</h2>
+            <p>La app guarda en el almacenamiento local de tu navegador la sesión iniciada, el tema elegido y tu decisión sobre las cookies de analítica, y una copia de la propia aplicación para que abra sin conexión. Se borran al cerrar sesión o al borrar los datos del sitio en el navegador.</p>
+
+            <h2>Cuánto tiempo los conservamos</h2>
+            <p>Mientras mantengas tu cuenta. Los registros técnicos se conservan solo el tiempo que los guarda cada proveedor para su funcionamiento. Los mensajes de contacto se conservan el tiempo necesario para atenderlos.</p>
+
+            <h2 id="eliminar-cuenta">Cómo borrar tu cuenta y tus datos</h2>
+            <p>Puedes borrar tu cuenta tú mismo en cualquier momento desde la app, en <a href="eliminar-cuenta">Eliminar mi cuenta</a> (también desde el menú de tu perfil), sin necesidad de instalar la app de Android. Al borrarla:</p>
+            <ul>
+                <li>Se elimina tu usuario (correo y credenciales) y tus suscripciones a avisos.</li>
+                <li>Los hogares en los que no queda ninguna otra persona con cuenta se eliminan con todos sus datos.</li>
+                <li>En los hogares que compartes, se eliminan tus gastos personales y tu miembro deja de estar vinculado a tu cuenta. Los gastos compartidos, los pagos y el historial del hogar se conservan con el nombre que usabas en el hogar, porque forman parte de las cuentas de las demás personas; si quieres que ese nombre cambie, cámbialo antes de borrar la cuenta.</li>
+            </ul>
+            <p>Si no puedes entrar en la app, pídelo desde la <a href="contacto">página de contacto</a> o en <a href="mailto:mipartetuparte@gmail.com">mipartetuparte@gmail.com</a> con el correo de tu cuenta y lo haremos por ti.</p>
+
+            <h2>Tus derechos</h2>
+            <p>Puedes pedir acceso a tus datos, su rectificación, su supresión, la limitación u oposición a su tratamiento y su portabilidad escribiendo a la dirección anterior. Si consideras que no hemos atendido bien tu solicitud, puedes reclamar ante la Agencia Española de Protección de Datos (<a href="https://www.aepd.es/">aepd.es</a>).</p>
+
+            <h2>Menores</h2>
+            <p>La app está pensada para personas adultas. Los menores pueden figurar en un hogar como miembros a cargo (solo un nombre, sin cuenta), que añade un adulto responsable.</p>
+
+            <h2>Cambios en esta política</h2>
+            <p>Si cambiamos algo importante, lo indicaremos en esta página con una nueva fecha de actualización.</p>
+        </main>
+
+        <footer class="pie">
+            <span>© Mi parte, tu parte</span>
+            <a href="contacto">Contacto</a>
+            <a href="./">Volver a la app</a>
+        </footer>
+    </div>
+</body>
+
+</html>

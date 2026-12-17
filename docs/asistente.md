@@ -181,6 +181,8 @@ Front: `Api:AssistantUrl` en `wwwroot/appsettings.json` (público, sin secretos)
 
 ## Despliegue en Render y Cloudflare
 
+> **Ahora en Lightsail**: desde el 2026-12-17 Assistant.Api corre junto a Core.Api en una instancia de Amazon Lightsail (`deploy/lightsail/`). Las mismas variables van en `/opt/miparte/asistente.env`; `Asistente__CoreUrl` lo fija el compose (`http://core:8080`, red interna) y `ProxyInverso__Proxies__0` apunta a Caddy. Pasos en `docs/despliegue.md`. Lo que sigue describe el despliegue anterior en Render.
+
 Assistant.Api en Render (servicio `miparte-assistant`), front en Cloudflare Pages (`https://miparte.pages.dev`). Variables que Render no rellena solas (`sync: false` en `render.yaml`):
 
 | Dónde | Variable | Valor |

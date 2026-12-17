@@ -1,0 +1,26 @@
+# Caddy: HTTPS automático (Let's Encrypt) para las dos APIs. Los dominios salen de .env (DOMINIO_CORE y
+# DOMINIO_ASISTENTE); sin dominio propio sirve sslip.io, p. ej. core.3-120-45-67.sslip.io para la IP 3.120.45.67.
+# Caddy sustituye el X-Forwarded-For que mande el cliente por su IP real, así que el limitador de las APIs no se
+# puede engañar con esa cabecera. La API de administración de Caddy (localhost:2019 dentro del contenedor, no
+# publicada) se queda activa para que el despliegue recargue este fichero sin cortar conexiones.
+
+(comun) {
+	encode zstd gzip
+	header {
+		-Server
+		# nosniff y demás ya las ponen las APIs; HSTS no (en Render lo añadía la plataforma).
+		Strict-Transport-Security "max-age=31536000"
+	}
+	# Sin registro de accesos: las APIs ya escriben una línea por petición sin datos de la persona (ni IP ni ids).
+}
+
+{$DOMINIO_CORE} {
+	import comun
+	reverse_proxy core:8080
+}
+
+{$DOMINIO_ASISTENTE} {
+	import comun
+	# El chat en streaming (SSE) necesita que Caddy no acumule la respuesta; lo detecta solo por el Content-Type.
+	reverse_proxy asistente:8080
+}

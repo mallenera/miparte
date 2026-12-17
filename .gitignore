@@ -30,3 +30,7 @@ node_modules/
 .agents/
 .claude/skills/
 skills-lock.json
+
+# Ficheros reales del servidor de Lightsail (solo existen en /opt/miparte; aquí van los .ejemplo)
+deploy/lightsail/*.env
+deploy/lightsail/secretos/

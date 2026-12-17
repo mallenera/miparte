@@ -1,0 +1,89 @@
+name: Desplegar API en Lightsail
+# Construye Core.Api y Assistant.Api cuando CI pasa en master, sube las imágenes al servidor por SSH (docker save |
+# docker load: sin registro de imágenes ni credenciales extra) y las arranca con deploy/lightsail/docker-compose.yml.
+# Necesita los secretos LIGHTSAIL_HOST (IP estática), LIGHTSAIL_SSH_KEY (clave privada del usuario despliegue) y
+# LIGHTSAIL_KNOWN_HOSTS (salida de ssh-keyscan del servidor), y las variables CORE_URL y ASSISTANT_URL para comprobar
+# que responden. Pasos en docs/despliegue.md.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+concurrency:
+  group: deploy-lightsail
+  # No cortar un despliegue a medias: el siguiente espera.
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  desplegar:
+    # Solo pushes a master con CI en verde (no PR) o lanzado a mano desde master.
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')
+    runs-on: ubuntu-24.04
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      HOST: ${{ secrets.LIGHTSAIL_HOST }}
+      CORE_URL: ${{ vars.CORE_URL }}
+      ASSISTANT_URL: ${{ vars.ASSISTANT_URL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # El commit que pasó CI, no el último de master.
+          ref: ${{ env.SHA }}
+      - name: Construir imágenes
+        run: |
+          set -euo pipefail
+          tag="${SHA::12}"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          docker build -f src/Core/Dockerfile -t "miparte-core:$tag" .
+          docker build -f src/Assistant/Dockerfile -t "miparte-assistant:$tag" .
+      - name: Configurar SSH
+        env:
+          CLAVE: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          CONOCIDOS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" || { echo "Falta el secreto LIGHTSAIL_HOST"; exit 1; }
+          test -n "$CONOCIDOS" || { echo "Falta el secreto LIGHTSAIL_KNOWN_HOSTS (ssh-keyscan del servidor)"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$CLAVE" > ~/.ssh/id_despliegue
+          chmod 600 ~/.ssh/id_despliegue
+          # Huella fijada: nunca se acepta una clave de servidor nueva sin revisarla.
+          printf '%s\n' "$CONOCIDOS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host lightsail
+            HostName $HOST
+            User despliegue
+            IdentityFile ~/.ssh/id_despliegue
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+      - name: Comprobar la configuración del servidor
+        run: |
+          ssh lightsail 'cd /opt/miparte && for f in .env core.env asistente.env secretos/supabase-ca.crt; do
+            test -f "$f" || { echo "Falta /opt/miparte/$f en el servidor (ver docs/despliegue.md)"; exit 1; }; done'
+      - name: Subir imágenes
+        run: docker save "miparte-core:$TAG" "miparte-assistant:$TAG" | gzip | ssh lightsail 'gunzip | docker load'
+      - name: Arrancar la versión nueva
+        run: |
+          set -euo pipefail
+          scp deploy/lightsail/docker-compose.yml deploy/lightsail/Caddyfile lightsail:/opt/miparte/
+          ssh lightsail "cd /opt/miparte \
+            && sed -i '/^IMAGEN_TAG=/d' .env && echo 'IMAGEN_TAG=$TAG' >> .env \
+            && docker compose up -d --remove-orphans \
+            && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile \
+            && docker image prune -af"
+      - name: Comprobar que responden
+        run: |
+          set -euo pipefail
+          test -n "$CORE_URL" || { echo "Falta la variable CORE_URL"; exit 1; }
+          curl -fsS --retry 12 --retry-delay 5 --retry-all-errors "$CORE_URL/health/listo"; echo
+          if [ -n "$ASSISTANT_URL" ]; then
+            curl -fsS --retry 12 --retry-delay 5 --retry-all-errors "$ASSISTANT_URL/health"; echo
+          fi
+      - name: Estado de los contenedores (si falla)
+        if: failure()
+        run: ssh lightsail 'cd /opt/miparte && docker compose ps && docker compose logs --tail 80' || true

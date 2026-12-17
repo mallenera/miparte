@@ -1,0 +1,76 @@
+# Producción en Amazon Lightsail (instancia Linux de 7 $, ~1 GB de RAM): Core.Api y Assistant.Api detrás de Caddy, que
+# termina el HTTPS (Let's Encrypt) y es lo único que escucha en el exterior. Las imágenes no se construyen aquí: las
+# construye el workflow «Desplegar API en Lightsail» y las carga con docker load (etiqueta en IMAGEN_TAG).
+# Secretos y dominios en ficheros del servidor (nunca en el repo): .env, core.env, asistente.env y secretos/. Ver
+# docs/despliegue.md (sección Lightsail).
+name: miparte
+
+# Valores comunes a las dos APIs: con 1 GB de RAM, GC de estación de trabajo (menos memoria que el de servidor),
+# sistema de ficheros de solo lectura (solo /tmp es escribible) y sin escalar privilegios.
+x-api: &api
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  networks: [interna]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  core:
+    <<: *api
+    image: miparte-core:${IMAGEN_TAG:?Falta IMAGEN_TAG}
+    env_file: [core.env]
+    environment:
+      DOTNET_gcServer: "0"
+      # Solo Caddy (IP fija en la red interna) puede reenviar X-Forwarded-For; nadie más llega al contenedor.
+      ProxyInverso__Proxies__0: 172.30.0.10
+    volumes:
+      # Certificado CA de Supabase para SSL Mode=VerifyFull (es público). Misma ruta que en Render.
+      - ./secretos/supabase-ca.crt:/etc/secrets/supabase-ca.crt:ro
+    mem_limit: 400m
+
+  asistente:
+    <<: *api
+    image: miparte-assistant:${IMAGEN_TAG:?Falta IMAGEN_TAG}
+    # Sin la cadena de la base de datos: el asistente consulta a Core.Api con el JWT de la persona.
+    env_file: [asistente.env]
+    environment:
+      DOTNET_gcServer: "0"
+      ProxyInverso__Proxies__0: 172.30.0.10
+      # Por la red interna, sin salir a internet ni pasar por Caddy.
+      Asistente__CoreUrl: http://core:8080
+    mem_limit: 300m
+    depends_on: [core]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    env_file: [.env]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificados de Let's Encrypt: si se pierden, Caddy los vuelve a pedir (con límite de peticiones).
+      - caddy-datos:/data
+      - caddy-config:/config
+    networks:
+      interna:
+        ipv4_address: 172.30.0.10
+    mem_limit: 100m
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    depends_on: [core, asistente]
+
+networks:
+  interna:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  caddy-datos:
+  caddy-config:

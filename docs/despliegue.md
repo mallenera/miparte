@@ -61,8 +61,8 @@ En el servidor, `/opt/miparte` contiene, además de lo que copia el workflow: `.
 
 ### Puesta en marcha (una vez)
 
-1. **Cuenta de AWS**: activa MFA en el usuario raíz y crea un presupuesto (Billing → Budgets) de 10 $ con aviso por correo.
-2. **Instancia**: Lightsail → Create instance → región de AWS igual a la de Supabase (la del host `aws-1-<región>.pooler.supabase.com`) → Linux/Unix, *OS Only*, **Ubuntu 24.04 LTS** → plan de **7 $** con IPv4 → nombre `miparte`.
+1. **Proyecto de AWS** (nueva experiencia, plan gratuito con 100 $ de crédito; Lightsail está incluido): revisa el límite de gasto en AWS Settings → Billing y crea un presupuesto (Billing and Cost Management → Budgets) de 10 $ con aviso por correo. El plan gratuito obliga a pasar al de pago al agotar el crédito o a los 6 meses.
+2. **Instancia**: Lightsail → Create instance → región del proyecto de AWS, **eu-north-1** (Estocolmo; la nueva experiencia de AWS solo deja crear recursos en la región del proyecto, aunque Supabase esté en otra) → Linux/Unix, *OS Only*, **Ubuntu 24.04 LTS** → plan de **7 $** con IPv4 → nombre `miparte`.
 3. **Red**: pestaña *Networking* → *Attach static IP* (gratis mientras esté asociada; sin ella la IP cambia al parar la instancia). En el firewall IPv4 deja SSH (22), HTTP (80) y HTTPS (443). SSH queda abierto porque GitHub Actions no tiene IPs fijas; solo admite clave y fail2ban corta los intentos.
 4. **Clave de despliegue** en tu equipo (sin frase de paso, porque la usa GitHub Actions; pulsa Intro dos veces):
 

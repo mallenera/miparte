@@ -1,11 +1,11 @@
-# Despliegue gratuito
+# Despliegue
 
-Front en Cloudflare Pages, Core.Api en Render y datos/Auth en Supabase. Todo va en planes gratuitos salvo Core.Api, que usa el plan Starter de Render para no dormirse.
+Front en Cloudflare Pages (gratis), Core.Api y Assistant.Api en una instancia de Amazon Lightsail de 7 $ al mes (precio fijo) y datos/Auth en Supabase (gratis). Antes las APIs estaban en Render; sus secciones se conservan más abajo como referencia.
 
 | Pieza | Dónde | Cómo se publica |
 |---|---|---|
 | Front (`src/Web`) | Cloudflare Pages, proyecto `miparte` | `.github/workflows/deploy-web.yml` en cada push a `master` que toque el front |
-| Core.Api | Render, servicio `miparte-core` | Blueprint `render.yaml`; redespliega al pasar CI en `master` |
+| Core.Api y Assistant.Api | Amazon Lightsail, instancia Ubuntu con Docker Compose y Caddy (`deploy/lightsail/`) | `.github/workflows/deploy-lightsail.yml` cuando CI pasa en `master` |
 | Esquema | Supabase | `src/Database/MiParte.Database` (`migrar`) sobre la base del proyecto, **antes** de desplegar el código que la usa. Ver `pendientes` para comprobar qué falta |
 
 ## Esquema en Supabase
@@ -45,7 +45,65 @@ Según la documentación de Supabase, los roles propios con `LOGIN` funcionan en
 
 Para cambiar la contraseña más adelante, repite los pasos 1-3. Una tabla nueva hereda los permisos de `miparte_api` (permisos por defecto de `00_Esquema.sql`), pero necesita también su política `api_servicio` en `05_Seguridad`; el test anterior falla si falta.
 
-## Core.Api en Render
+## Core.Api y Assistant.Api en Lightsail
+
+Una instancia Linux de Lightsail de 7 $ al mes (~1 GB de RAM, IPv4 incluida) ejecuta `deploy/lightsail/docker-compose.yml`: Core.Api, Assistant.Api y Caddy, que obtiene los certificados de Let's Encrypt y es lo único expuesto (puertos 80 y 443). El precio es fijo con independencia del número de servicios; solo se cobraría aparte el tráfico por encima del incluido en el plan. Las imágenes se construyen en GitHub Actions y se suben al servidor por SSH (`docker save | docker load`), sin registro de imágenes.
+
+| Fichero | Qué es |
+|---|---|
+| `deploy/lightsail/docker-compose.yml` | Las tres piezas. Las APIs corren sin privilegios, con sistema de ficheros de solo lectura, límite de memoria y sin puertos publicados; solo Caddy (IP fija `172.30.0.10`) puede reenviar `X-Forwarded-For` (`ProxyInverso__Proxies__0`) |
+| `deploy/lightsail/Caddyfile` | HTTPS y proxy inverso por nombre de host; añade HSTS y no guarda registro de accesos |
+| `deploy/lightsail/preparar-servidor.sh` | Preparación única del servidor: Docker, actualizaciones de seguridad automáticas con reinicio a las 04:30, 1 GB de swap, SSH solo con clave, fail2ban y usuario `despliegue` |
+| `deploy/lightsail/*.env.ejemplo` | Plantillas de los ficheros del servidor (los reales nunca van al repo) |
+| `.github/workflows/deploy-lightsail.yml` | Construye, sube, arranca y comprueba `/health/listo` y `/health` |
+
+En el servidor, `/opt/miparte` contiene, además de lo que copia el workflow: `.env` (dominios de Caddy e `IMAGEN_TAG`, que escribe el workflow), `core.env` y `asistente.env` (variables de cada API, como las que tenían en Render; la cadena de la base de datos solo en `core.env`) y `secretos/supabase-ca.crt` (certificado de Supabase para `VerifyFull`, montado en la misma ruta que en Render, `/etc/secrets/supabase-ca.crt`).
+
+### Puesta en marcha (una vez)
+
+1. **Cuenta de AWS**: activa MFA en el usuario raíz y crea un presupuesto (Billing → Budgets) de 10 $ con aviso por correo.
+2. **Instancia**: Lightsail → Create instance → región de AWS igual a la de Supabase (la del host `aws-1-<región>.pooler.supabase.com`) → Linux/Unix, *OS Only*, **Ubuntu 24.04 LTS** → plan de **7 $** con IPv4 → nombre `miparte`.
+3. **Red**: pestaña *Networking* → *Attach static IP* (gratis mientras esté asociada; sin ella la IP cambia al parar la instancia). En el firewall IPv4 deja SSH (22), HTTP (80) y HTTPS (443). SSH queda abierto porque GitHub Actions no tiene IPs fijas; solo admite clave y fail2ban corta los intentos.
+4. **Clave de despliegue** en tu equipo (sin frase de paso, porque la usa GitHub Actions; pulsa Intro dos veces):
+
+   ```powershell
+   ssh-keygen -t ed25519 -f $HOME\.ssh\miparte-despliegue -C despliegue-github
+   ```
+
+5. **Preparar el servidor**: en Lightsail, *Connect using SSH* (consola en el navegador) y:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/mallenera/miparte/master/deploy/lightsail/preparar-servidor.sh -o preparar.sh
+   sudo bash preparar.sh "<contenido de miparte-despliegue.pub>"
+   ```
+
+6. **Ficheros del servidor**, en la misma consola (copia los valores de Render → Environment de cada servicio; las plantillas están en `deploy/lightsail/`):
+
+   ```bash
+   sudo -u despliegue nano /opt/miparte/.env            # DOMINIO_CORE y DOMINIO_ASISTENTE
+   sudo -u despliegue nano /opt/miparte/core.env
+   sudo -u despliegue nano /opt/miparte/asistente.env
+   sudo -u despliegue nano /opt/miparte/secretos/supabase-ca.crt   # contenido del certificado de Supabase
+   sudo chmod 600 /opt/miparte/.env /opt/miparte/core.env /opt/miparte/asistente.env
+   sudo chmod 644 /opt/miparte/secretos/supabase-ca.crt   # lo lee el usuario sin privilegios del contenedor
+   ```
+
+   Sin dominio propio, los dominios son `core.<IP con guiones>.sslip.io` y `asistente.<IP con guiones>.sslip.io` (sslip.io resuelve ese nombre a la IP). Con dominio propio, crea dos registros A hacia la IP estática y usa esos nombres.
+7. **GitHub** → Settings → Secrets and variables → Actions:
+   - Secretos: `LIGHTSAIL_HOST` (IP estática), `LIGHTSAIL_SSH_KEY` (contenido de `miparte-despliegue`, la clave **privada**) y `LIGHTSAIL_KNOWN_HOSTS` (salida de `ssh-keyscan <IP>` desde tu equipo).
+   - Variables: `CORE_URL` = `https://<DOMINIO_CORE>` y `ASSISTANT_URL` = `https://<DOMINIO_ASISTENTE>`.
+8. **Primer despliegue**: Actions → «Desplegar API en Lightsail» → *Run workflow* (rama `master`). Después se lanza solo cada vez que CI pasa en `master`.
+9. **Front**: Actions → «Desplegar web» → *Run workflow*, para que `Api:CoreUrl`, `Api:AssistantUrl` y la CSP usen las URLs nuevas.
+10. **Comprobar**: `https://<DOMINIO_CORE>/health/listo` responde `ok`, la web carga los datos del hogar y el chat contesta. Actualiza las URLs de UptimeRobot.
+
+### Operación
+
+- Estado y logs: *Connect using SSH* y `cd /opt/miparte && sudo -u despliegue docker compose ps` (o `... logs --tail 100 core`). Los errores 500 dejan su traza aquí, como antes en los logs de Render.
+- Cambiar una variable: edita `core.env` o `asistente.env` y `sudo -u despliegue docker compose up -d` (recrea solo lo que cambia).
+- Volver a una versión anterior: relanza «Desplegar API en Lightsail» desde la ejecución de ese commit (*Re-run jobs*).
+- Copias: Lightsail → *Snapshots* → activa las instantáneas automáticas diarias (se cobran aparte, céntimos por GB). El servidor no guarda datos propios: todo está en Supabase y en este repositorio, salvo los ficheros de `/opt/miparte`, que conviene guardar también fuera.
+
+## Core.Api en Render (anterior)
 
 1. Render → New → Blueprint, conecta el repositorio y elige `render.yaml`.
 2. Rellena las tres variables que pide:
@@ -84,7 +142,7 @@ Los avisos push necesitan un par de claves VAPID en Core.Api. Se generan una sol
 
 Límite: 5 mensajes por hora y usuario o IP (`Limites__ContactoPorHora`).
 
-## Assistant.Api en Render
+## Assistant.Api en Render (anterior)
 
 El mismo Blueprint crea `miparte-assistant` (`src/Assistant/Dockerfile`). Pide `Supabase__Url`, `Asistente__CoreUrl` (URL de `miparte-core`, sin barra final), `ANTHROPIC_API_KEY` y `Cors__OrigenesPermitidos__0`; `Supabase__JwtSecret` solo si el proyecto aún usa el secreto HS256 legado. No necesita cadena de conexión. Sin `ANTHROPIC_API_KEY` el chat responde 503. La URL resultante es la variable `ASSISTANT_URL` de GitHub Actions (opcional: sin ella el chat queda desactivado en el front publicado).
 

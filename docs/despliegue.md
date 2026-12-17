@@ -35,15 +35,15 @@ dotnet run --project src/Database/MiParte.Database -- migrar --conexion "$DATABA
 
 El rol se crea **sin contraseña** (nunca va en el repositorio). Una vez, tras `migrar`:
 
-1. Genera una contraseña larga sin `;` ni `=` (p. ej. `openssl rand -hex 32`).
+1. Genera una contraseña larga sin `;` ni `=` (p. ej. `openssl rand -hex 32`; en Windows, `openssl` viene con Git: `& "C:\Program Files\Git\usr\bin\openssl.exe" rand -hex 32`).
 2. Supabase → SQL Editor: `alter role miparte_api with password '<contraseña>';`
-3. Render → `miparte-core` → Environment → `ConnectionStrings__Default`: la misma cadena del Session pooler cambiando el usuario a `miparte_api.<project-ref>` (el sufijo es el mismo que en `postgres.<project-ref>`) y la contraseña nueva. Render redespliega.
-4. Comprueba que la web carga los datos del hogar y que el log de Render no muestra `permission denied` ni `password authentication failed`. Si falla, vuelve a la cadena anterior mientras lo revisas.
-5. Cuando funcione, **cambia la contraseña de `postgres`** (Project Settings → Database → Reset database password): ha estado en Render y ya no debe estar en ningún servicio desplegado. Guárdala solo donde ejecutes `migrar`.
+3. En el servidor de Lightsail (`ssh -i ~/.ssh/miparte-despliegue despliegue@<IP>`), edita `/opt/miparte/core.env`: en `ConnectionStrings__Default`, la misma cadena del Session pooler cambiando el usuario a `miparte_api.<project-ref>` (el sufijo es el mismo que en `postgres.<project-ref>`; no `miparte.postgres.<ref>`, que el pooler no reconoce) y la contraseña nueva. Haz antes una copia (`cp core.env core.env.antes`) y después `cd /opt/miparte && docker compose up -d core`.
+4. Comprueba que `https://<DOMINIO_CORE>/health/listo` responde `ok`, que la web carga los datos del hogar y que `docker compose logs --tail 100 core` no muestra `permission denied` ni `password authentication failed`. Si falla, vuelve a la copia mientras lo revisas. El aviso `libgssapi_krb5.so.2: cannot open shared object file` del log es inofensivo (Npgsql prueba Kerberos al conectar).
+5. Cuando funcione, **cambia la contraseña de `postgres`** (Supabase → Database → Settings → Database password → *Reset database password*): ha estado en servicios desplegados y ya no debe estar en ninguno. Guárdala solo donde ejecutes `migrar` (el `.env` local) y borra del servidor la copia del paso 3, que la contiene.
 
-Según la documentación de Supabase, los roles propios con `LOGIN` funcionan en conexión directa y en los poolers sin registrarlos aparte. Si acabas de cambiar la contraseña, el Session pooler puede tardar un poco en aceptarla (`28P01`): prueba primero con conexión directa y reintenta.
+Según la documentación de Supabase, los roles propios con `LOGIN` funcionan en conexión directa y en los poolers sin registrarlos aparte. Si acabas de cambiar una contraseña, el Session pooler puede tardar unos minutos en aceptarla (`28P01`) y, al cambiar la de `postgres`, Core.Api puede fallar una comprobación de `/health/listo` mientras el pooler renueva sus conexiones. La conexión directa (`db.<project-ref>.supabase.co`) solo tiene IPv6; desde una red sin IPv6 no sirve para descartar el retraso del pooler.
 
-Para cambiar la contraseña más adelante, repite los pasos 1-3. Una tabla nueva hereda los permisos de `miparte_api` (permisos por defecto de `00_Esquema.sql`), pero necesita también su política `api_servicio` en `05_Seguridad`; el test anterior falla si falta.
+Para cambiar la contraseña de `miparte_api` más adelante, repite los pasos 1-4. Una tabla nueva hereda los permisos de `miparte_api` (permisos por defecto de `00_Esquema.sql`), pero necesita también su política `api_servicio` en `05_Seguridad`; el test anterior falla si falta.
 
 ## Core.Api y Assistant.Api en Lightsail
 
@@ -94,12 +94,12 @@ En el servidor, `/opt/miparte` contiene, además de lo que copia el workflow: `.
    - Variables: `CORE_URL` = `https://<DOMINIO_CORE>` y `ASSISTANT_URL` = `https://<DOMINIO_ASISTENTE>`.
 8. **Primer despliegue**: Actions → «Desplegar API en Lightsail» → *Run workflow* (rama `master`). Después se lanza solo cada vez que CI pasa en `master`.
 9. **Front**: Actions → «Desplegar web» → *Run workflow*, para que `Api:CoreUrl`, `Api:AssistantUrl` y la CSP usen las URLs nuevas.
-10. **Comprobar**: `https://<DOMINIO_CORE>/health/listo` responde `ok`, la web carga los datos del hogar y el chat contesta. Actualiza las URLs de UptimeRobot.
+10. **Comprobar**: `https://<DOMINIO_CORE>/health/listo` responde `ok`, la web carga los datos del hogar y el chat contesta. La vigilancia (alarma de Lightsail y «Vigilar salud») está en [Disponibilidad y estadísticas](#disponibilidad-y-estadísticas).
 
 ### Operación
 
 - Estado y logs: *Connect using SSH* y `cd /opt/miparte && sudo -u despliegue docker compose ps` (o `... logs --tail 100 core`). Los errores 500 dejan su traza aquí, como antes en los logs de Render.
-- Cambiar una variable: edita `core.env` o `asistente.env` y `sudo -u despliegue docker compose up -d` (recrea solo lo que cambia).
+- Cambiar una variable: edita `core.env` o `asistente.env` y `sudo -u despliegue docker compose up -d` (recrea solo lo que cambia). Las secciones de `VerifyFull`, claves VAPID y Resend de más abajo siguen valiendo: donde dicen «Render → Environment», aquí es `core.env`, y el certificado ya está en `secretos/supabase-ca.crt`, montado en `/etc/secrets/supabase-ca.crt`.
 - Volver a una versión anterior: relanza «Desplegar API en Lightsail» desde la ejecución de ese commit (*Re-run jobs*).
 - Copias: Lightsail → *Snapshots* → activa las instantáneas automáticas diarias (se cobran aparte, céntimos por GB). El servidor no guarda datos propios: todo está en Supabase y en este repositorio, salvo los ficheros de `/opt/miparte`, que conviene guardar también fuera.
 
@@ -133,7 +133,7 @@ Los avisos push necesitan un par de claves VAPID en Core.Api. Se generan una sol
 
 ### Formulario de contacto (Resend)
 
-`POST /api/contacto` envía el mensaje por la API HTTP de Resend. No usa SMTP porque el plan gratuito de Render bloquea los puertos SMTP de salida (25, 465 y 587). Sin configuración el endpoint responde 503 y la página de contacto ofrece escribir directamente por correo.
+`POST /api/contacto` envía el mensaje por la API HTTP de Resend. No usa SMTP porque el plan gratuito de Render bloqueaba los puertos SMTP de salida (25, 465 y 587) y Lightsail bloquea por defecto el 25. Sin configuración el endpoint responde 503 y la página de contacto ofrece escribir directamente por correo.
 
 1. Crea una cuenta en Resend con el correo que debe recibir los mensajes (`mipartetuparte@gmail.com`) y genera una API key con permiso de envío. Es un secreto: no se guarda en ningún fichero del proyecto.
 2. Render → `miparte-core` → Environment: `Correo__ResendApiKey` (la clave), `Correo__Destino` (`mipartetuparte@gmail.com`) y, opcionalmente, `Correo__Remitente`. Render redespliega.
@@ -148,7 +148,7 @@ El mismo Blueprint crea `miparte-assistant` (`src/Assistant/Dockerfile`). Pide `
 
 ## Errores 500
 
-Core.Api responde `500 { "error": "Error interno del servidor." }` ante una excepción no controlada, con las cabeceras CORS ya aplicadas, y deja la traza en los logs de Render. Si el navegador muestra un 500, el motivo real está ahí, no en la consola del navegador.
+Core.Api responde `500 { "error": "Error interno del servidor." }` ante una excepción no controlada, con las cabeceras CORS ya aplicadas, y deja la traza en el log del contenedor (`cd /opt/miparte && docker compose logs --tail 100 core` en el servidor de Lightsail). Si el navegador muestra un 500, el motivo real está ahí, no en la consola del navegador.
 
 ## Front en Cloudflare Pages
 
@@ -168,24 +168,18 @@ La app de Android no es una app nativa: `android/` es un proyecto mínimo genera
 
 ## Disponibilidad y estadísticas
 
-### Caídas y tiempos de respuesta (UptimeRobot)
+### Caídas (alarma de Lightsail y «Vigilar salud»)
 
-Tres monitores HTTP(s) con intervalo de 5 minutos y alerta por correo:
+Dos avisos por correo que se complementan (UptimeRobot se retiró: en Lightsail ninguna API se duerme, así que ya no hacía falta para mantenerlas despiertas):
 
-| Monitor | URL | Qué detecta |
+| Aviso | Qué detecta | Dónde se configura |
 |---|---|---|
-| Web | `https://miparte.pages.dev/` | Cloudflare Pages no sirve el front |
-| Core | `https://<miparte-core>.onrender.com/health/listo` | Core.Api caída **o** sin base de datos (503) |
-| Asistente | `https://<miparte-assistant>.onrender.com/health` | Assistant.Api caída |
+| Alarma `miparte-instancia-caida` | La instancia no supera la comprobación de estado de AWS durante 10 minutos (máquina parada o colgada). Avisa al saltar y al volver a la normalidad | Lightsail → `miparte` → *Metrics* → *Status check failed*; el correo es el método de contacto de la región (hay que verificarlo la primera vez) |
+| Workflow «Vigilar salud» (`.github/workflows/vigilar-salud.yml`) | Cada 30 minutos: la web no carga, Core.Api caída **o** sin base de datos (`/health/listo` da 503) o Assistant.Api caída | GitHub Actions; usa las variables `CORE_URL` y `ASSISTANT_URL`. Si falla, GitHub manda el correo a quien cambió por última vez el cron del fichero |
 
-En el de Core, el tipo «Keyword» con la palabra `"ok"` es más estricto que solo el código 200. El historial de disponibilidad (%) y el
-tiempo de respuesta de cada comprobación salen en el panel de UptimeRobot; con «Status page» se publica una página de estado.
+La alarma no ve la aplicación (una API caída con la máquina viva) y el workflow no avisa al instante: GitHub puede retrasar varios minutos las ejecuciones programadas y las **desactiva tras 60 días sin actividad en el repositorio** (Actions → «Vigilar salud» → *Enable workflow* para reactivarlas). Para lanzar una comprobación a mano: *Run workflow*. El historial de ejecuciones hace de registro de disponibilidad; no hay página de estado pública.
 
-**Plan gratuito de Render** (solo `miparte-assistant`; Core va en Starter y no se duerme): el servicio se duerme tras un rato sin
-peticiones y la primera tarda decenas de segundos en despertar. Un monitor cada 5 minutos lo mantiene despierto, pero consume horas
-de instancia de la cuota mensual gratuita; revisa la cuota en el panel de Render y, si no alcanza, sube el intervalo.
-
-### Tiempos dentro de la API (logs de Render)
+### Tiempos dentro de la API (logs del contenedor)
 
 Core.Api y Assistant.Api escriben una línea por petición (categoría `MiParte.Peticiones`; `/health` no se registra):
 
@@ -195,8 +189,8 @@ Servicio listo 2310 ms después de arrancar el proceso
 ```
 
 Solo método, plantilla de ruta (sin ids), código y milisegundos: nada del usuario. Desde `Registro__PeticionLentaMs` (por defecto
-1000) la línea sale como aviso (`warn`), así que buscar `warn` en los logs de Render lista las peticiones lentas. Cada «Servicio
-listo» es un arranque (en el plan gratuito, normalmente un arranque en frío). Para silenciarlo:
+1000) la línea sale como aviso (`warn`), así que `docker compose logs core | grep warn` en el servidor lista las peticiones lentas. Cada «Servicio
+listo» es un arranque del contenedor (un despliegue, un reinicio o el reinicio automático del servidor tras actualizaciones). Para silenciarlo:
 `Logging__LogLevel__MiParte.Peticiones=Warning` deja solo las lentas.
 
 ### Usuarios y uso (SQL Editor de Supabase)

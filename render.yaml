@@ -1,10 +1,11 @@
-# Blueprint de Render para Core.Api (plan gratuito: se duerme tras 15 min sin tráfico). Los valores con
+# Blueprint de Render. Core.Api va en el plan 0.5c-512mb (antes «starter»; de pago, no se duerme); el asistente sigue en el gratuito,
+# que se duerme tras 15 min sin tráfico. Los valores con
 # sync: false se piden al crear el Blueprint y nunca viven en el repo. Ver docs/despliegue.md.
 services:
   - type: web
     name: miparte-core
     runtime: docker
-    plan: free
+    plan: 0.5c-512mb
     dockerfilePath: ./src/Core/Dockerfile
     dockerContext: .
     healthCheckPath: /health

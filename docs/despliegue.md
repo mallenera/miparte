@@ -1,6 +1,6 @@
 # Despliegue gratuito
 
-Front en Cloudflare Pages, Core.Api en Render y datos/Auth en Supabase (planes gratuitos).
+Front en Cloudflare Pages, Core.Api en Render y datos/Auth en Supabase. Todo va en planes gratuitos salvo Core.Api, que usa el plan Starter de Render para no dormirse.
 
 | Pieza | Dónde | Cómo se publica |
 |---|---|---|
@@ -54,7 +54,7 @@ Para cambiar la contraseña más adelante, repite los pasos 1-3. Una tabla nueva
    - `Cors__OrigenesPermitidos__0`: `https://miparte.pages.dev` (solo el origen).
 3. Cuando termine, `https://miparte-core.onrender.com/health` debe responder. Esa URL (la real que asigne Render) es la variable `CORE_URL` de GitHub Actions para el front.
 
-El plan gratuito duerme el servicio tras 15 minutos sin tráfico: la primera petición tarda 30-60 s en despertarlo.
+`miparte-core` va en el plan de 7 $ (**0.5c-512mb**, antes «Starter»; `plan: 0.5c-512mb` en `render.yaml`, de pago y con método de pago en la cuenta de Render): no se duerme y no sufre arranques en frío. En el plan gratuito el servicio se duerme tras 15 minutos sin tráfico y la primera petición tarda 30-60 s en despertarlo; es lo que sigue pasando con `miparte-assistant`.
 
 ### Conexión TLS con verificación (`VerifyFull`)
 
@@ -123,10 +123,9 @@ Tres monitores HTTP(s) con intervalo de 5 minutos y alerta por correo:
 En el de Core, el tipo «Keyword» con la palabra `"ok"` es más estricto que solo el código 200. El historial de disponibilidad (%) y el
 tiempo de respuesta de cada comprobación salen en el panel de UptimeRobot; con «Status page» se publica una página de estado.
 
-**Plan gratuito de Render**: los servicios se duermen tras un rato sin peticiones y la primera tarda decenas de segundos en
-despertar. Un monitor cada 5 minutos los mantiene despiertos (sin arranques en frío), pero consume horas de instancia de la cuota
-mensual del plan para cada servicio que vigile; revisa la cuota en el panel de Render. Si no alcanza, sube el intervalo o vigila
-solo Core: así el tiempo medido por UptimeRobot también incluirá los arranques en frío que sufre el usuario.
+**Plan gratuito de Render** (solo `miparte-assistant`; Core va en Starter y no se duerme): el servicio se duerme tras un rato sin
+peticiones y la primera tarda decenas de segundos en despertar. Un monitor cada 5 minutos lo mantiene despierto, pero consume horas
+de instancia de la cuota mensual gratuita; revisa la cuota en el panel de Render y, si no alcanza, sube el intervalo.
 
 ### Tiempos dentro de la API (logs de Render)
 

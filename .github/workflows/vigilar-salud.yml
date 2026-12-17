@@ -1,0 +1,47 @@
+name: Vigilar salud
+# Sustituye al monitor externo (UptimeRobot): cada 30 minutos comprueba que la web carga y que Core.Api (con base de
+# datos) y Assistant.Api responden. Si algo falla, la ejecución sale en rojo y GitHub avisa por correo a quien tocó por
+# última vez el cron de este fichero. Lo que no ve (la máquina caída o colgada) lo cubre la alarma de Lightsail
+# «miparte-instancia-caida». Usa las mismas variables CORE_URL y ASSISTANT_URL que el despliegue.
+on:
+  schedule:
+    # Minutos 7 y 37: GitHub retrasa los cron en punto y en media, que son los más cargados.
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: vigilar-salud
+  cancel-in-progress: true
+permissions: {}
+jobs:
+  comprobar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      WEB_URL: https://miparte.pages.dev
+      CORE_URL: ${{ vars.CORE_URL }}
+      ASSISTANT_URL: ${{ vars.ASSISTANT_URL }}
+    steps:
+      - name: Comprobar web, Core.Api y Assistant.Api
+        run: |
+          set -uo pipefail
+          test -n "$CORE_URL" || { echo "::error::Falta la variable CORE_URL"; exit 1; }
+          fallos=0
+          # Reintentos espaciados: un corte de segundos (un reinicio por actualizaciones, el pooler de Supabase)
+          # no debe mandar un aviso.
+          comprobar() {
+            local nombre="$1" url="$2" esperado="$3" cuerpo
+            if cuerpo=$(curl -fsS --max-time 15 --retry 3 --retry-delay 20 --retry-all-errors "$url") \
+              && grep -q "$esperado" <<<"$cuerpo"; then
+              echo "$nombre: ok"
+            else
+              echo "::error::$nombre no responde bien ($url)"
+              fallos=$((fallos + 1))
+            fi
+          }
+          comprobar "Web" "$WEB_URL/" "<html"
+          # /health/listo da 503 si Core.Api no llega a la base de datos.
+          comprobar "Core.Api" "$CORE_URL/health/listo" '"status":"ok"'
+          if [ -n "$ASSISTANT_URL" ]; then
+            comprobar "Assistant.Api" "$ASSISTANT_URL/health" '"status":"ok"'
+          fi
+          exit $fallos

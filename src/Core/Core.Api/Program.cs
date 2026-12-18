@@ -6,6 +6,7 @@ using MiParte.Auth;
 using MiParte.Core.Api.Auditoria;
 using MiParte.Core.Api.Cierres;
 using MiParte.Core.Api.Contacto;
+using MiParte.Core.Api.Cuenta;
 using MiParte.Core.Api.Gastos;
 using MiParte.Core.Api.Hogares;
 using MiParte.Core.Api.ListaCompra;
@@ -13,6 +14,7 @@ using MiParte.Core.Api.Miembros;
 using MiParte.Core.Api.Notificaciones;
 using MiParte.Core.Api.Reparto;
 using MiParte.Core.Api.Seguridad;
+using MiParte.Core.Application.Cuenta;
 using MiParte.Core.Application.CuentaComun;
 using MiParte.Core.Application.Auditoria;
 using MiParte.Core.Application.Categorias;
@@ -73,6 +75,7 @@ builder.Services.AddScoped(sp => new ServicioGastos(
     sp.GetRequiredService<IRepositorioGastos>(), sp.GetRequiredService<IPublicadorNotificaciones>()));
 builder.Services.AddScoped(sp => new ServicioPerfiles(sp.GetRequiredService<IRepositorioPerfiles>()));
 builder.Services.AddScoped(sp => new ServicioHogares(sp.GetRequiredService<IRepositorioHogares>()));
+builder.Services.AddScoped(sp => new ServicioCuenta(sp.GetRequiredService<IRepositorioCuenta>()));
 builder.Services.AddScoped(sp => new ServicioAuditoria(sp.GetRequiredService<IRepositorioAuditoria>()));
 builder.Services.AddScoped(sp => new ServicioCategorias(
     sp.GetRequiredService<IRepositorioCategorias>(), sp.GetRequiredService<IRepositorioGastos>()));
@@ -149,6 +152,7 @@ app.MapGet("/health", () => Results.Ok(new { service = "core", status = "ok" }))
 app.MapSalud();
 
 app.MapHogares();
+app.MapCuenta();
 app.MapGastos();
 app.MapGastosRecurrentes();
 app.MapLiquidacion();

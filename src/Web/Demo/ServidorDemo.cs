@@ -87,6 +87,8 @@ public sealed partial class ServidorDemo
             ("invitaciones", 3, "POST") when subruta == "aceptar" => Mal(HttpStatusCode.Conflict, "En el modo demo no se pueden aceptar invitaciones."),
             ("enlaces-grupo", 3, "POST") when subruta == "unirse" => Mal(HttpStatusCode.Conflict, "En el modo demo no se pueden usar enlaces de grupo."),
             ("contacto", 2, "POST") => Mal(HttpStatusCode.Conflict, "En el modo demo no se envían mensajes de contacto. Escríbenos por correo."),
+            ("cuenta", 2, "GET") => Ok(new CuentaResponse([new HogarAlBorrarCuenta(Hogar.Id, Hogar.Nombre, true, false)], "ELIMINAR")),
+            ("cuenta", 2, "DELETE") => Mal(HttpStatusCode.Conflict, "En el modo demo no hay cuenta que borrar: sal de la demo y los datos de ejemplo desaparecen."),
 
             ("miembros", 2, "GET") => Ok((await _miembros.ListarAsync(Consulta(uri, "incluirInactivos") == "true", ct))
                 .Select(m => m.ADto(IdUsuario)).ToList()),

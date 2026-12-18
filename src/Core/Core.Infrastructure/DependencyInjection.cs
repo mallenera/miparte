@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MiParte.Core.Application.Cuenta;
 using MiParte.Core.Application.CuentaComun;
 using MiParte.Core.Application.Auditoria;
 using MiParte.Core.Application.Categorias;
@@ -53,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<IRepositorioCategorias>(sp => new RepositorioCategorias(sp.GetRequiredService<MiParteDbContext>()));
         services.AddScoped<IRepositorioCierres>(sp => new RepositorioCierres(sp.GetRequiredService<MiParteDbContext>()));
         services.AddScoped<IRepositorioHogares>(sp => new RepositorioHogares(sp.GetRequiredService<MiParteDbContext>()));
+        services.AddScoped<IRepositorioCuenta>(sp => new RepositorioCuenta(sp.GetRequiredService<MiParteDbContext>()));
         services.AddScoped<IRepositorioAuditoria>(sp => new RepositorioAuditoria(sp.GetRequiredService<MiParteDbContext>()));
         services.AddScoped<IRepositorioPeriodos>(sp => new RepositorioPeriodos(sp.GetRequiredService<MiParteDbContext>()));
         services.AddScoped<IRepositorioNotificaciones>(sp => new RepositorioNotificaciones(sp.GetRequiredService<MiParteDbContext>()));

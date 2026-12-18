@@ -1,0 +1,118 @@
+@page "/eliminar-cuenta"
+@using MiParte.Web.Api
+@using MiParte.Web.Autenticacion
+@using MiParte.Web.Hogares
+@using MiParte.Web.Modelos
+@inject CoreApiClient Api
+@inject ServicioSesion Sesion
+@inject EstadoHogar Hogar
+@inject NavigationManager Navegacion
+
+<PageTitle>Eliminar mi cuenta · Mi parte, tu parte</PageTitle>
+
+@* Página pública a propósito: Google Play exige un enlace web donde pedir el borrado de la cuenta sin instalar la app. Sin sesión
+   explica qué se borra y lleva a iniciar sesión; con sesión enseña qué pasará con cada hogar y borra (GET y DELETE /api/cuenta). *@
+<div class="auth ancho">
+    <h1 class="page-title">Eliminar mi cuenta</h1>
+
+    @if (_borrada)
+    {
+        <div class="aviso ok" role="status">✓ Tu cuenta se ha borrado. Gracias por haber usado Mi parte, tu parte.</div>
+        <a class="btn btn-ghost btn-block" href="./">Ir al inicio</a>
+    }
+    else
+    {
+        <p class="muted">
+            Al borrar tu cuenta se elimina tu usuario (correo y acceso) y tus avisos. Los hogares en los que no queda nadie más con cuenta
+            se eliminan con todos sus datos. En los que compartes, se borran tus gastos personales y tu miembro queda «sin cuenta»: los
+            gastos compartidos, los pagos y el historial se conservan porque son también las cuentas de las demás personas.
+            Más detalle en la <a href="privacidad#eliminar-cuenta">política de privacidad</a>.
+        </p>
+
+        <AuthorizeView>
+            <NotAuthorized>
+                <p>Inicia sesión con la cuenta que quieres borrar y vuelve a esta página desde el menú de tu usuario.</p>
+                <a class="btn btn-block" href="login">Iniciar sesión</a>
+                <p class="muted">¿No puedes entrar? Pídenos el borrado desde la <a href="contacto">página de contacto</a> con el correo de tu cuenta.</p>
+            </NotAuthorized>
+            <Authorized>
+                @if (Sesion.EsDemo)
+                {
+                    <div class="aviso warn" role="status">Estás en la demostración: no hay una cuenta tuya que borrar.</div>
+                }
+                else if (_m.Estado == EstadoEliminarCuenta.Cargando)
+                {
+                    <EsqueletoLista />
+                }
+                else
+                {
+                    @if (_m.Hogares.Count > 0)
+                    {
+                        <section class="card" aria-labelledby="t-hogares">
+                            <div class="card-head"><h2 id="t-hogares">Qué pasará con tus hogares</h2></div>
+                            <ul class="lista-cuenta">
+                                @foreach (var h in _m.Hogares)
+                                {
+                                    <li @key="h.HogarId">
+                                        <b>@h.Nombre</b>
+                                        @if (h.Bloquea)
+                                        {
+                                            <span class="estado err">✕ Eres la única persona que lo administra o gestiona sus permisos: da ese papel a otra persona con cuenta en Configuración del hogar, o elimina el hogar.</span>
+                                        }
+                                        else if (h.SeElimina)
+                                        {
+                                            <span class="estado">Se elimina con todos sus datos.</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="estado">Se conserva para las demás personas; tu miembro queda sin cuenta.</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </section>
+                    }
+
+                    <section class="card peligro" aria-labelledby="t-borrar">
+                        <div class="card-head"><h2 id="t-borrar">Borrar la cuenta</h2></div>
+                        <div class="aviso err" role="alert"><b>Esta acción es irreversible.</b> No se puede deshacer ni recuperar.</div>
+                        @if (_m.Error is not null)
+                        {
+                            <div class="aviso err u-mt12" role="alert">@_m.Error</div>
+                        }
+                        <form class="addm" @onsubmit="BorrarAsync" @onsubmit:preventDefault>
+                            <label>Para confirmarlo, escribe <b>@_m.TextoConfirmacion</b>
+                                <input id="confirmar-borrar-cuenta" autocomplete="off" maxlength="20" @bind="_m.Confirmacion" @bind:event="oninput" />
+                            </label>
+                            <button class="btn btn-danger" type="submit" disabled="@(!_m.PuedeBorrar)">
+                                @(_m.Estado == EstadoEliminarCuenta.Borrando ? "Borrando…" : "Borrar mi cuenta definitivamente")
+                            </button>
+                        </form>
+                    </section>
+                }
+            </Authorized>
+        </AuthorizeView>
+    }
+</div>
+
+@code {
+    private ModeloEliminarCuenta _m = null!;
+    private bool _borrada;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        _m = new ModeloEliminarCuenta(Api);
+        await Sesion.InicializarAsync();
+        if (Sesion.SesionActual is not null && !Sesion.EsDemo) await _m.CargarAsync();
+    }
+
+    // El usuario ya no existe en Supabase: se descarta la sesión local sin pedir el cierre (fallaría).
+    private async Task BorrarAsync()
+    {
+        if (!await _m.BorrarAsync()) return;
+        await Sesion.DescartarAsync();
+        await Hogar.LimpiarAsync();
+        _borrada = true;
+    }
+}

@@ -54,6 +54,24 @@
                     {
                         <div class="fuente muted">Consultado: @string.Join(", ", m.Herramientas.Select(NombreHerramienta))</div>
                     }
+                    @if (!m.EsMio && !m.DeAlta && m.Texto.Length > 0 && !(_enviando && ReferenceEquals(m, _enCurso)))
+                    {
+                        @* Google Play pide poder denunciar el contenido generado por IA desde la app. *@
+                        var denuncia = m.Denuncia ??= new ModeloDenunciaRespuesta(Core, Sesion.SesionActual?.Email);
+                        @if (denuncia.Estado == EstadoDenuncia.Enviada)
+                        {
+                            <div class="fuente muted" role="status">✓ Gracias por avisar: revisaremos esta respuesta.</div>
+                        }
+                        else
+                        {
+                            <button class="linkbtn fuente" type="button" disabled="@(denuncia.Estado == EstadoDenuncia.Enviando)"
+                                    @onclick="() => DenunciarAsync(m)">@(denuncia.Estado == EstadoDenuncia.Enviando ? "Enviando aviso…" : "Denunciar respuesta")</button>
+                        }
+                        @if (denuncia.Error is not null)
+                        {
+                            <div class="aviso err u-mt12" role="alert">@denuncia.Error</div>
+                        }
+                    }
                     @if (m.Borrador is { } b)
                     {
                         <div class="borrador" role="group" aria-label="Gasto propuesto">
@@ -210,6 +228,9 @@
 
         /// <summary>Mensaje del alta guiada: no se envía al asistente en el historial, solo el gasto completo al terminar.</summary>
         public bool DeAlta { get; init; }
+
+        /// <summary>Denuncia de esta respuesta como ofensiva o inapropiada; se crea al pintarla.</summary>
+        public ModeloDenunciaRespuesta? Denuncia { get; set; }
     }
 
     private readonly List<Burbuja> _mensajes = [];
@@ -230,6 +251,14 @@
     private bool Ocupado => _enviando || _grabando || _transcribiendo || _leyendoTicket;
 
     private bool Disponible => Opciones.AsistenteConfigurado || Sesion.EsDemoLocal;
+
+    /// <summary>Denuncia una respuesta enviando también la pregunta de la persona que la precede.</summary>
+    private async Task DenunciarAsync(Burbuja respuesta)
+    {
+        var indice = _mensajes.IndexOf(respuesta);
+        var pregunta = _mensajes.Take(Math.Max(indice, 0)).LastOrDefault(x => x.EsMio)?.Texto;
+        await respuesta.Denuncia!.DenunciarAsync(pregunta, respuesta.Texto);
+    }
 
     private static string NombreHerramienta(string nombre) => nombre switch
     {

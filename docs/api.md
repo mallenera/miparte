@@ -82,6 +82,10 @@ Permisos: "miembro" = cualquier miembro activo del hogar (incluye admin). "admin
 | `POST /api/hogares` | Crea hogar; el creador es admin y adulto; siembra perfiles y categorías. `tipo` opcional (`hogar` por defecto; ver «Tipo de grupo» en §4) | `CrearHogarRequest` | `HogarResumen` 201 | 403 si es la cuenta demo; 400 nombres vacíos o > 100 caracteres, o `tipo` no válido; 409 máximo 10 hogares por usuario | autenticado |
 | `DELETE /api/hogar?nombre=` | **Irreversible.** Elimina el hogar actual (cabecera `X-Hogar-Id`) y, en cascada, todos sus datos: miembros, gastos y recurrentes, cuenta común y ahorro, cierres de mes, categorías, perfiles, invitaciones y el historial. `nombre` debe ser el nombre exacto del hogar (distingue mayúsculas) | - | 204 | 400 nombre ausente o distinto; 403 sin el permiso `hogar.eliminar`; 409 sin hogar | permiso `hogar.eliminar` |
 | `GET /api/hogares/{id}` | Un hogar del usuario | - | `HogarResumen` 200 | 404 si no existe o no eres miembro | autenticado |
+| `GET /api/cuenta` | Vista previa del borrado de la cuenta: cada hogar del usuario con `seElimina` (no queda nadie más con cuenta y se elimina entero) y `bloquea` (es la única persona que lo administra o gestiona permisos) | - | `CuentaResponse` 200 | 401 | autenticado |
+| `DELETE /api/cuenta?confirmacion=ELIMINAR` | **Irreversible.** Borra la cuenta (lo exige Google Play). Elimina los hogares en los que no queda nadie más con cuenta; en los compartidos, el miembro pasa a «sin cuenta» (rol `miembro`, sin permisos propios) y se borran sus avisos, sus recurrentes personales y sus gastos personales de meses abiertos. Por último borra el usuario de Supabase Auth con la función `borrar_cuenta_usuario` (la única vía de `miparte_api` hacia `auth`). La sesión deja de valer | - | 204 | 400 sin la confirmación exacta; 403 cuenta demo; 409 si en un hogar compartido es el único admin o el único con `permisos.gestionar` (el mensaje nombra los hogares); 429 | autenticado |
+
+`CuentaResponse`: `{ "hogares": [{ "hogarId": "...", "nombre": "Casa", "seElimina": true, "bloquea": false }], "textoConfirmacion": "ELIMINAR" }`.
 
 ### 3.2 Miembros e invitaciones
 
@@ -234,11 +238,11 @@ Formulario de la página pública `/contacto`. Es el único endpoint anónimo ad
 
 | Método y ruta | Descripción | Request | Response | Errores | Permisos |
 |---|---|---|---|---|---|
-| `POST /api/contacto` | Envía un mensaje al buzón de contacto. El asunto sale del motivo: `duda`, `mejora` u `otro` | `ContactoRequest` | 204 | 400 motivo desconocido, correo no válido, mensaje de menos de 10 o más de 4000 caracteres o nombre de más de 100; 429 más de 5 por hora; 503 sin `Correo__ResendApiKey` o `Correo__Destino`, o si Resend rechaza el envío | anónimo |
+| `POST /api/contacto` | Envía un mensaje al buzón de contacto. El asunto sale del motivo: `duda`, `mejora`, `otro` o `denuncia-ia` (botón «Denunciar respuesta» del asistente, que envía la pregunta y la respuesta porque la conversación no se guarda) | `ContactoRequest` | 204 | 400 motivo desconocido, correo no válido, mensaje de menos de 10 o más de 4000 caracteres o nombre de más de 100; 429 más de 5 por hora; 503 sin `Correo__ResendApiKey` o `Correo__Destino`, o si Resend rechaza el envío | anónimo |
 
 `ContactoRequest`: `{ "motivo": "duda", "email": "ana@ejemplo.es", "mensaje": "...", "nombre": "Ana", "web": null }`. `nombre` es opcional. `web` es un campo trampa que el formulario deja oculto y vacío: si llega relleno, la API responde 204 sin enviar nada. Con 503 el front ofrece escribir directamente a `mipartetuparte@gmail.com`.
 
-Total: 69 endpoints de negocio (5 hogares/yo, 10 miembros/invitaciones/enlaces de grupo, 4 categorías, 5 perfiles, 5 gastos, 6 recurrentes, 8 resumen/liquidación/pagos/ciclos, 16 cuenta común, 5 cierre de mes, 1 auditoría, 3 avisos del navegador, 1 contacto) más `GET /health` y `GET /health/listo`.
+Total: 71 endpoints de negocio (5 hogares/yo, 2 cuenta, 10 miembros/invitaciones/enlaces de grupo, 4 categorías, 5 perfiles, 5 gastos, 6 recurrentes, 8 resumen/liquidación/pagos/ciclos, 16 cuenta común, 5 cierre de mes, 1 auditoría, 3 avisos del navegador, 1 contacto) más `GET /health` y `GET /health/listo`.
 
 ### 3.14 Lista de la compra
 
